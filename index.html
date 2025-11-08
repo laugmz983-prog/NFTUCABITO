@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NFT Mascota UTADEO – Cabito (v4)</title>
+<style>
+:root{
+  --brand:#00558F;
+  --accent:#00A9A4;
+  --bg:#f8fafc;
+  --line:#d1d5db;
+}
+body{font-family:system-ui,Segoe UI,Roboto,sans-serif;background:var(--bg);margin:0;color:#111}
+header{background:linear-gradient(90deg,var(--brand),var(--accent));color:white;padding:18px 20px}
+h1{margin:0;font-size:20px}
+main{padding:20px}
+form{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:18px}
+form input{padding:8px;border:1px solid var(--line);border-radius:8px;font-size:14px;flex:1}
+button{background:var(--brand);color:white;border:none;padding:10px 16px;border-radius:8px;cursor:pointer}
+button:hover{background:#004272}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
+.card{background:white;border:1px solid var(--line);border-radius:12px;overflow:hidden;box-shadow:0 2px 6px rgba(0,0,0,0.08)}
+.card img{width:100%;height:160px;object-fit:cover}
+.card-content{padding:10px}
+small{color:#555;font-size:12px}
+.qr{text-align:center;margin-top:6px}
+.download-btn{background:var(--accent);color:#fff;border:none;padding:6px 10px;border-radius:6px;font-size:13px;margin-top:8px;cursor:pointer}
+.download-btn:hover{background:#008C88}
+</style>
+</head>
+<body>
+<header>
+  <h1>🐶 NFT “Cabito” – Mascota Bonaventuriana</h1>
+  <p>Versión digital coleccionable con frases inspiradoras o logros de estudiantes</p>
+</header>
+
+<main>
+  <form id="mintForm">
+    <input id="nombre" placeholder="Nombre del estudiante (ficticio)" required>
+    <input id="facultad" placeholder="Programa o facultad (opcional)">
+    <input id="frase" placeholder="Frase inspiradora o logro" required>
+    <button type="submit">Mintear NFT</button>
+  </form>
+  <div class="grid" id="gallery"></div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+<script>
+// --- Configuración ---
+const KEY = "utadeo_nft_cabito_v4";
+let nfts = JSON.parse(localStorage.getItem(KEY)||"[]");
+const IMG_URL = "https://www.utadeo.edu.co/sites/tadeo/files/styles/internal_517x290/public/node/news/field_images/webnota_cabito_en_la_guarderi_a_20170208_001_0.jpg?itok=QIbq31xQ";
+
+function save(){ localStorage.setItem(KEY, JSON.stringify(nfts)); }
+function uuid(){ return "NFT-" + Math.random().toString(36).substring(2,10).toUpperCase(); }
+
+// Genera hash único siempre (aunque repitas imagen o frase)
+async function sha256Hex(str){
+  const buf = new TextEncoder().encode(str);
+  const hashBuf = await crypto.subtle.digest("SHA-256", buf);
+  return Array.from(new Uint8Array(hashBuf)).map(b=>b.toString(16).padStart(2,"0")).join("");
+}
+
+function randomHashBase(){ return Math.random().toString(36).substring(2,10); }
+
+// Descargar archivo JSON
+function downloadNFT(n){
+  const blob = new Blob([JSON.stringify(n, null, 2)], {type:"application/json"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${n.id}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+// Renderiza galería
+function render(){
+  const g = document.getElementById("gallery");
+  if(!nfts.length){ g.innerHTML="<p>No hay NFTs aún. Crea uno arriba 👆</p>"; return; }
+  g.innerHTML="";
+  nfts.forEach(n=>{
+    const card=document.createElement("div");
+    card.className="card";
+
+    const cont=document.createElement("div");
+    cont.className="card-content";
+
+    cont.innerHTML=`
+      <img src="${IMG_URL}" alt="Mascota Cabito UTADEO">
+      <strong>${n.nombre}</strong><br>
+      <small>${n.facultad||''}</small>
+      <p>“${n.frase}”</p>
+      <small>ID: ${n.id}</small><br>
+      <small>Hash: ${n.hash.slice(0,12)}...</small>
+      <div class="qr" id="qr-${n.id}"></div>
+    `;
+
+    const btn = document.createElement("button");
+    btn.className = "download-btn";
+    btn.textContent = "💾 Descargar NFT";
+    btn.onclick = ()=>downloadNFT(n);
+
+    card.appendChild(cont);
+    cont.appendChild(btn);
+    g.appendChild(card);
+
+    QRCode.toCanvas(document.getElementById(`qr-${n.id}`), JSON.stringify(n), {width:80});
+  });
+}
+
+// Evento de minteo
+document.getElementById("mintForm").addEventListener("submit", async e=>{
+  e.preventDefault();
+  const nombre = document.getElementById("nombre").value.trim();
+  const facultad = document.getElementById("facultad").value.trim();
+  const frase = document.getElementById("frase").value.trim();
+  const id = uuid();
+  // mezcla fecha y número aleatorio para garantizar unicidad
+  const hash = await sha256Hex(nombre+frase+Date.now()+randomHashBase());
+  const nft = {id,nombre,facultad,frase,img:IMG_URL,hash,fecha:new Date().toISOString()};
+  nfts.push(nft); save(); render(); e.target.reset();
+});
+
+render();
+</script>
+</body>
+</html>
